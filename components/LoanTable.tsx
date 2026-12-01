@@ -12,6 +12,7 @@ import {
   calculateGap,
   calculateLoanEndDate,
   calculateRemainingDays,
+  getLoanProgress,
 } from '@/lib/calculations';
 import {
   FileDown,
@@ -480,9 +481,7 @@ export default function LoanTable({
                         loan.payments[0]
                       )
                     : null;
-                  const progress = Number(loan.loanGiven) > 0
-                    ? Math.min((received / Number(loan.loanGiven)) * 100, 100)
-                    : 0;
+                  const progress = getLoanProgress(loan);
 
                   return (
                     <TableRow key={loan.id}>

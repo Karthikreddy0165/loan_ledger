@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calculateNetGivenAmount, calculateExpectedAmount, calculateGap, getLoanHealthStatus } from '../lib/calculations';
+import { calculateNetGivenAmount, calculateExpectedAmount, calculateGap, getLoanHealthStatus, calculatePrincipalBalance } from '../lib/calculations';
 import { LoanType } from '@prisma/client';
 
 describe('Loan Calculations', () => {
@@ -116,5 +116,28 @@ describe('Loan Calculations', () => {
 
     const gap = calculateGap(recoveryLoan);
     expect(gap).toBe(40000);
+  });
+
+  it('does not reduce principal balance when interest is paid on a monthly loan', () => {
+    const monthlyLoan = {
+      ...baseLoan,
+      loanType: LoanType.MONTHLY,
+      loanGiven: 50000,
+      interestAmount: 2500,
+      payments: [
+        { id: '1', loanId: 'test-id', amount: 2500, paymentDate: new Date(), note: null, createdAt: new Date(), createdById: null },
+      ],
+    };
+    expect(calculatePrincipalBalance(monthlyLoan)).toBe(50000);
+
+    const dailyLoan = {
+      ...baseLoan,
+      loanType: LoanType.DAILY,
+      loanGiven: 10000,
+      payments: [
+        { id: '1', loanId: 'test-id', amount: 2000, paymentDate: new Date(), note: null, createdAt: new Date(), createdById: null },
+      ],
+    };
+    expect(calculatePrincipalBalance(dailyLoan)).toBe(8000);
   });
 });

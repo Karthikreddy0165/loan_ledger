@@ -14,6 +14,7 @@ import {
   calculateRemainingInstallments,
   getLoanHealthStatus,
   getLoanProgress,
+  calculatePrincipalBalance,
 } from '@/lib/calculations';
 import PaymentForm from '@/components/PaymentForm';
 import CloseLoanButton from '@/components/CloseLoanButton';
@@ -65,8 +66,11 @@ export default async function LoanDetail(props: { params: Promise<{ id: string }
   const expected = calculateExpectedAmount(loan);
   const gap = calculateGap(loan);
   const progress = getLoanProgress(loan);
-  const isFullyPaid = received >= Number(loan.loanGiven);
-  const balance = Math.max(0, Number(loan.loanGiven) - received);
+  const isFullyPaid =
+    loan.loanType === LoanType.MONTHLY
+      ? loan.status === 'CLOSED'
+      : received >= Number(loan.loanGiven);
+  const balance = calculatePrincipalBalance(loan);
   const loanTypeLabel =
     loan.loanType === LoanType.UNKNOWN ? 'RECOVERY' : loan.loanType;
   const endDate = calculateLoanEndDate(loan);

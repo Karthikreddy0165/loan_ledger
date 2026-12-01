@@ -201,6 +201,18 @@ export function getLoanProgress(loan: LoanWithPayments): number {
   return Math.min((received / total) * 100, 100);
 }
 
+export function calculatePrincipalBalance(loan: LoanWithPayments): number {
+  if (loan.status === 'CLOSED') {
+    return 0;
+  }
+  // In monthly interest-only loans, payments cover interest and do not reduce principal.
+  if (loan.loanType === LoanType.MONTHLY) {
+    return Number(loan.loanGiven);
+  }
+  const received = calculateReceivedTotal(loan.payments);
+  return Math.max(0, Number(loan.loanGiven) - received);
+}
+
 export function getMonthlyProfitReceived(loan: LoanWithPayments): number {
   if (loan.loanType !== LoanType.MONTHLY) return 0;
   return calculateReceivedTotal(loan.payments);

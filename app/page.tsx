@@ -11,6 +11,7 @@ import {
   calculateGap,
   calculateNetGivenAmount,
   calculateProfitExpected,
+  calculatePrincipalBalance,
 } from '@/lib/calculations';
 import { subDays, startOfDay, format, differenceInDays } from 'date-fns';
 import { Card } from '@/components/ui/card';
@@ -51,7 +52,10 @@ async function getDashboardData() {
   const totalLoansGiven = Number(openLoanAgg._sum.loanGiven ?? 0);
   const totalReceived = Number(allPaymentsAgg._sum.amount ?? 0);
   const totalReceivedOnOpen = Number(openPaymentsAgg._sum.amount ?? 0);
-  const totalOutstanding = totalLoansGiven - totalReceivedOnOpen;
+  const totalOutstanding = (openLoans as LoanWithPayments[]).reduce(
+    (sum, loan) => sum + calculatePrincipalBalance(loan),
+    0
+  );
 
   // Distribution data
   const distribution = await prisma.loan.groupBy({
@@ -161,7 +165,10 @@ export default async function Dashboard() {
       (sum, loan) => sum + calculateProfitExpected(loan, today),
       0
     );
-    const totalOutstanding = Math.max(0, totalGiven - totalReceived);
+    const totalOutstanding = items.reduce(
+      (sum, loan) => sum + calculatePrincipalBalance(loan),
+      0
+    );
     const collectionRate = totalGiven ? (totalReceived / totalGiven) * 100 : 0;
 
     if (type === LoanType.DAILY || type === LoanType.WEEKLY) {
@@ -178,9 +185,10 @@ export default async function Dashboard() {
     if (type === LoanType.MONTHLY) {
       return [
         { label: 'Lent', value: `₹${totalGiven.toLocaleString('en-IN')}` },
-        { label: 'Monthly Interest', value: `₹${totalExpected.toLocaleString('en-IN')}`, tone: 'positive' as const },
-        { label: 'Received', value: `₹${totalReceived.toLocaleString('en-IN')}` },
-        { label: 'Pending Balance', value: `₹${totalOutstanding.toLocaleString('en-IN')}`, tone: totalOutstanding > 0 ? ('negative' as const) : ('positive' as const) },
+        { label: 'Expected Interest', value: `₹${totalExpected.toLocaleString('en-IN')}`, tone: 'positive' as const },
+        { label: 'Interest Received', value: `₹${totalReceived.toLocaleString('en-IN')}` },
+        { label: 'Missing Gap', value: `₹${totalGap.toLocaleString('en-IN')}`, tone: totalGap > 0 ? ('negative' as const) : ('positive' as const) },
+        { label: 'Principal Balance', value: `₹${totalOutstanding.toLocaleString('en-IN')}` },
       ];
     }
 
@@ -202,8 +210,7 @@ export default async function Dashboard() {
   };
 
   const borrowerTotals = loans.reduce<Record<string, number>>((acc, loan) => {
-    const received = calculateReceivedTotal(loan.payments);
-    const balance = Math.max(0, Number(loan.loanGiven) - received);
+    const balance = calculatePrincipalBalance(loan);
     acc[loan.borrower] = (acc[loan.borrower] || 0) + balance;
     return acc;
   }, {});
